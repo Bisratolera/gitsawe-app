@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
-import '../core/theme/app_theme.dart';
 import '../models/verse.dart';
 
 class VerseSection extends StatelessWidget {
