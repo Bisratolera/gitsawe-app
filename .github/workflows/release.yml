@@ -1,122 +1,155 @@
-name: Release
+name: Release Android Bundle & APKs
 
-# Push a tag such as v1.0.0 to build a signed app bundle (for Google Play) and
-# signed APKs, and publish them as a GitHub Release. See docs/RELEASING.md.
 on:
   push:
-    tags: ['v*']
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
-      upload_to_play:
-        description: 'Also upload the bundle to Google Play (needs PLAY_SERVICE_ACCOUNT_JSON)'
-        type: boolean
-        default: false
-      play_track:
-        description: 'Play track (internal, alpha, beta, production)'
-        default: internal
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build-and-release:
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v5
         with:
-          distribution: temurin
+          fetch-depth: 0
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
-      - uses: subosito/flutter-action@v2
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.50.3'
           cache: true
 
-      - name: Work out version
-        id: ver
-        run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            NAME="${GITHUB_REF_NAME#v}"
-          else
-            NAME="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:\s*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
-          fi
-          # Play requires versionCode to increase with every upload.
-          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
-          echo "code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "Building ${NAME}+${GITHUB_RUN_NUMBER}"
+      - name: Install dependencies
+        run: flutter pub get
 
-      - name: Set up release signing
-        run: |
-          if [[ "${HAS_KEYSTORE}" != "true" ]]; then
-            if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-              echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing – a release must be signed. See docs/RELEASING.md."
-              exit 1
-            fi
-            echo "::warning::No keystore secret: building with the DEBUG key (not uploadable to Play)."
-            exit 0
-          fi
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/upload-keystore.jks
-          cat > android/key.properties <<PROPS
-          storeFile=app/upload-keystore.jks
-          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
-          PROPS
+      - name: Run static analysis
+        run: flutter analyze --no-fatal-infos
 
-      - run: flutter pub get
-
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-
-      - name: Unit tests
+      - name: Run unit & widget tests
         run: flutter test
 
-      - name: Build app bundle (Google Play)
-        run: flutter build appbundle --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
-
-      - name: Build APKs (GitHub release)
+      - name: Read app version from pubspec.yaml
+        id: meta
         run: |
-          flutter build apk --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/universal.apk
-          flutter build apk --release --split-per-abi --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.code }}
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Collect release files
+      - name: Clean disk space and memory
         run: |
-          V="${{ steps.ver.outputs.name }}"
-          mkdir -p dist
-          cp build/app/outputs/bundle/release/app-release.aab "dist/gitsawe-${V}.aab"
-          cp build/app/outputs/flutter-apk/universal.apk "dist/gitsawe-${V}-universal.apk"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/gitsawe-${V}-arm64-v8a.apk"
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/gitsawe-${V}-armeabi-v7a.apk"
-          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/gitsawe-${V}-x86_64.apk"
-          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sync
+          echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
+          df -h /
+          free -h
 
-      - uses: actions/upload-artifact@v4
+      - name: Increase swap space
+        run: |
+          swapon --show
+          if [ -f /swapfile-ci ]; then
+            sudo swapoff /swapfile-ci || true
+            sudo rm -f /swapfile-ci
+          fi
+          sudo fallocate -l 4G /swapfile-ci
+          sudo chmod 600 /swapfile-ci
+          sudo mkswap /swapfile-ci
+          sudo swapon /swapfile-ci
+          free -h
+
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          fi
+
+      - name: Build compressed Android App Bundle (AAB)
+        run: >
+          flutter build appbundle --release
+          --obfuscate
+          --split-debug-info=build/debug-info
+          --tree-shake-icons
+
+      - name: Free memory before APK build
+        run: |
+          (cd android && ./gradlew --stop) || true
+          sync
+          echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
+          free -h
+
+      - name: Build compressed split APKs
+        run: >
+          flutter build apk --release
+          --split-per-abi
+          --obfuscate
+          --split-debug-info=build/debug-info
+          --tree-shake-icons
+
+      - name: Package release files with app name and version
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p build/release-assets
+          cp build/app/outputs/bundle/release/app-release.aab "build/release-assets/gitsawe-v${VERSION}.aab"
+          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            cp "$apk" "build/release-assets/gitsawe-v${VERSION}-${abi}.apk"
+          done
+          ls -lh build/release-assets/
+
+      - name: Generate commit changelog
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          {
+            echo "### Changes Committed"
+            echo ""
+            if [ -n "$PREV_TAG" ]; then
+              git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (%h)" --no-merges
+            else
+              git log -n 20 --pretty=format:"- %s (%h)" --no-merges
+            fi
+            echo ""
+          } > build/release-notes.md
+          cat build/release-notes.md
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: gitsawe-release-files
-          path: dist/*
+          name: gitsawe-v${{ steps.meta.outputs.version }}
+          path: |
+            build/release-assets/
+            build/debug-info/
 
       - name: Publish GitHub Release
-        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-
-      - name: Upload to Google Play
-        if: env.HAS_PLAY == 'true' && (github.ref_type == 'tag' || inputs.upload_to_play)
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.gitsawe.app
-          releaseFiles: dist/gitsawe-${{ steps.ver.outputs.name }}.aab
-          track: ${{ inputs.play_track || 'internal' }}
-          # 'draft' is required until the app's first release has been completed by hand in Play Console.
-          status: draft
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: gitsawe v${{ steps.meta.outputs.version }}
+          body_path: build/release-notes.md
+          files: build/release-assets/*
