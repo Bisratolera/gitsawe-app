@@ -99,7 +99,11 @@ class ReadingCard extends StatelessWidget {
           if (t.geez.isNotEmpty) _TaggedText(tag: tr(context, 'tag_geez'), text: t.geez),
           if (t.amharic.isNotEmpty) ...[
             const SizedBox(height: 12),
-            _TaggedText(tag: tr(context, 'tag_amharic'), text: t.amharic),
+            _TaggedText(
+              tag: tr(context, 'tag_amharic'),
+              text: t.amharic,
+              fontFamily: AppTheme.amharicFontFamily,
+            ),
           ],
           if (t.english.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -116,15 +120,22 @@ class _TaggedText extends StatelessWidget {
   final String text;
   final bool italic;
   final bool muted;
+  final String fontFamily;
 
-  const _TaggedText({required this.tag, required this.text, this.italic = false, this.muted = false});
+  const _TaggedText({
+    required this.tag,
+    required this.text,
+    this.italic = false,
+    this.muted = false,
+    this.fontFamily = 'NotoSansEthiopic',
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return RichText(
       text: TextSpan(
-        style: TextStyle(fontFamily: 'NotoSansEthiopic', color: colors.onSurface),
+        style: TextStyle(fontFamily: fontFamily, color: colors.onSurface),
         children: [
           TextSpan(
             text: '$tag  ',
@@ -248,7 +259,14 @@ class _KidassieChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: TextStyle(fontSize: 14.0, color: colors.onSurface)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 14.0,
+              color: colors.onSurface,
+              fontFamily: k.text.amharic.isNotEmpty ? AppTheme.amharicFontFamily : 'NotoSansEthiopic',
+            ),
+          ),
           if (folder != null) ...[
             const SizedBox(width: 8),
             AudioPlayButton(
@@ -412,7 +430,12 @@ class _GitsaweViewState extends State<GitsaweView> {
                           Expanded(
                             child: Text(
                               widget.entry.snksar[i].amharic,
-                              style: TextStyle(fontSize: 15, height: 1.7, color: colors.onSurface),
+                              style: TextStyle(
+                                fontSize: 15,
+                                height: 1.7,
+                                color: colors.onSurface,
+                                fontFamily: AppTheme.amharicFontFamily,
+                              ),
                             ),
                           ),
                         ],

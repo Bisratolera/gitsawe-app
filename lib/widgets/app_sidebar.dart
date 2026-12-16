@@ -28,7 +28,7 @@ class AppSidebar extends StatelessWidget {
             decoration: const BoxDecoration(
               color: AppColors.maroon,
               image: DecorationImage(
-                image: AssetImage('assets/images/splash.png'),
+                image: AssetImage('assets/images/gitsaweLogo.png'),
                 opacity: 0.1,
                 alignment: Alignment.centerRight,
                 scale: 0.5,
@@ -45,7 +45,7 @@ class AppSidebar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Image.asset(
-                    'assets/images/splash.png',
+                    'assets/images/gitsaweLogo.png',
                     height: 40,
                   ),
                 ),

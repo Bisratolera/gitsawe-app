@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/app_theme.dart';
 import '../models/verse.dart';
 
 class VerseSection extends StatelessWidget {
@@ -66,7 +67,12 @@ class _VerseTileState extends State<_VerseTile> {
           const SizedBox(height: 6),
           Text(
             _showGeez ? v.text.geez : v.text.amharic,
-            style: TextStyle(fontSize: 16, height: 1.4, color: colors.onSurface),
+            style: TextStyle(
+              fontSize: 16,
+              height: 1.4,
+              color: colors.onSurface,
+              fontFamily: _showGeez ? 'NotoSansEthiopic' : AppTheme.amharicFontFamily,
+            ),
           ),
           if (_showEnglish && v.text.english.isNotEmpty) ...[
             const SizedBox(height: 8),

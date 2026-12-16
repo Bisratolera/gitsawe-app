@@ -26,6 +26,8 @@ class _NoTransitionBuilder extends PageTransitionsBuilder {
 }
 
 class AppTheme {
+  static const String amharicFontFamily = 'NokiaPureheadline';
+
   static ThemeData get theme {
     return ThemeData(
       useMaterial3: true,

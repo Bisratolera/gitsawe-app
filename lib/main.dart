@@ -5,8 +5,8 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/l10n/strings.dart';
+import 'core/navigation/main_tabs.dart';
 import 'core/theme/app_theme.dart';
-import 'screen/today_screen.dart';
 import 'screen/onboarding_screen.dart';
 import 'screen/daily_gitsawe_screen.dart';
 import 'screen/calendar_screen.dart';
@@ -121,7 +121,7 @@ class _GitsaweAppState extends State<GitsaweApp> with WidgetsBindingObserver {
               ),
             );
           },
-          home: widget.onboardingCompleted ? const TodayScreen() : const OnboardingScreen(),
+          home: widget.onboardingCompleted ? const MainShellScreen() : const OnboardingScreen(),
           routes: {
             '/daily_gitsawe': (context) => const DailyGitsaweScreen(),
             '/monthly_gitsawe': (context) => const CalendarScreen(),

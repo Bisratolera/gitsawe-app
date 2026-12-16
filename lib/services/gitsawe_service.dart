@@ -19,6 +19,26 @@ class SearchHit {
   const SearchHit(this.entry, this.snippet);
 }
 
+class _ParsedAssets {
+  final List<DailyGitsawe> daily;
+  final List<Feast> feasts;
+  final List<GitsaweMonth> months;
+  final List<Mahlet> mahlets;
+  final List<SubFeast> subFeasts;
+  final List<dynamic> monthlyGitsawe;
+  final List<dynamic> seasonalGitsawe;
+
+  const _ParsedAssets({
+    required this.daily,
+    required this.feasts,
+    required this.months,
+    required this.mahlets,
+    required this.subFeasts,
+    required this.monthlyGitsawe,
+    required this.seasonalGitsawe,
+  });
+}
+
 class GitsaweService {
   // Singleton instance
   GitsaweService._internal();
@@ -116,24 +136,45 @@ class GitsaweService {
       rootBundle.loadString('assets/data/seasonalGitsawe.json'),
     ]);
 
-    _setDaily((json.decode(results[0]) as List)
-        .map((e) => DailyGitsawe.fromJson(e as Map<String, dynamic>))
-        .toList());
-    _feasts = (json.decode(results[1]) as List)
-        .map((e) => Feast.fromJson(e as Map<String, dynamic>))
-        .toList();
-    _months = (json.decode(results[2]) as List)
-        .map((e) => GitsaweMonth.fromJson(e as Map<String, dynamic>))
-        .toList();
-    _mahlets = (json.decode(results[3]) as List)
-        .map((e) => Mahlet.fromJson(e as Map<String, dynamic>))
-        .toList();
-    _subFeasts = (json.decode(results[4]) as List)
-        .map((e) => SubFeast.fromJson(e as Map<String, dynamic>))
-        .toList();
-    _monthlyGitsawe = json.decode(results[5]) as List;
-    _seasonalGitsawe = json.decode(results[6]) as List;
+    final parsed = await compute(_parseBundledAssets, results);
+    _daily = parsed.daily;
+    _feasts = parsed.feasts;
+    _months = parsed.months;
+    _mahlets = parsed.mahlets;
+    _subFeasts = parsed.subFeasts;
+    _monthlyGitsawe = parsed.monthlyGitsawe;
+    _seasonalGitsawe = parsed.seasonalGitsawe;
     _loaded = true;
+  }
+
+  static _ParsedAssets _parseBundledAssets(List<String> results) {
+    final rawDaily = (json.decode(results[0]) as List)
+        .map((e) => DailyGitsawe.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final byDate = <String, DailyGitsawe>{};
+    for (final e in rawDaily) {
+      byDate.putIfAbsent(e.date, () => e);
+    }
+    final daily = byDate.values.toList()
+      ..sort((a, b) => _sortKey(a.date).compareTo(_sortKey(b.date)));
+
+    return _ParsedAssets(
+      daily: daily,
+      feasts: (json.decode(results[1]) as List)
+          .map((e) => Feast.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      months: (json.decode(results[2]) as List)
+          .map((e) => GitsaweMonth.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      mahlets: (json.decode(results[3]) as List)
+          .map((e) => Mahlet.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      subFeasts: (json.decode(results[4]) as List)
+          .map((e) => SubFeast.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      monthlyGitsawe: json.decode(results[5]) as List,
+      seasonalGitsawe: json.decode(results[6]) as List,
+    );
   }
 
   /// Stores daily entries de-duplicated by date (the source data contains

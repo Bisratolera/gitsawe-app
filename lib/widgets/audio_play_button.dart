@@ -47,7 +47,10 @@ class AudioPlayButton extends StatelessWidget {
             player.currentTrack?.id == tracks[startIndex].id;
         final text = isThisPlaying ? tr(context, 'stop') : (label ?? tr(context, 'listen'));
 
-        return Material(
+        return Semantics(
+          button: true,
+          label: text,
+          child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () => _onTap(context, isThisPlaying),
@@ -82,6 +85,7 @@ class AudioPlayButton extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
               ),
             ),
           ),

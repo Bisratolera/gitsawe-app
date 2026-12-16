@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/l10n/strings.dart';
+import '../core/navigation/main_tabs.dart';
 import '../core/theme/app_theme.dart';
 import '../services/app_settings.dart';
 import '../services/daily_refresh.dart';
 import '../services/notification_service.dart';
-import 'today_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -24,6 +24,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     OnboardingData(titleKey: 'onb3_title', descKey: 'onb3_desc', image: 'assets/images/onboard3.png'),
   ];
 
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   Future<void> _completeOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_completed', true);
@@ -39,7 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
     if (mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const TodayScreen()),
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
       );
     }
   }

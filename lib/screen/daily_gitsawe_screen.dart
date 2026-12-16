@@ -115,6 +115,7 @@ class DailyGitsaweScreen extends StatelessWidget {
                                       fontSize: 12,
                                       color: colors.onSurfaceVariant,
                                       height: 1.5,
+                                      fontFamily: AppTheme.amharicFontFamily,
                                     ),
                                   ),
                               ],

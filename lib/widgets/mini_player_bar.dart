@@ -38,11 +38,13 @@ class MiniPlayerBar extends StatelessWidget {
                 child: Row(
                   children: [
                     IconButton(
+                      tooltip: tr(context, 'prev_day'),
                       icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 24),
                       onPressed: player.previous,
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
+                      tooltip: player.isPlaying ? tr(context, 'stop') : tr(context, 'listen'),
                       icon: Icon(
                         player.isPlaying
                             ? Icons.pause_circle_filled_rounded
@@ -54,6 +56,7 @@ class MiniPlayerBar extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                     ),
                     IconButton(
+                      tooltip: tr(context, 'next'),
                       icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 24),
                       onPressed: player.next,
                       visualDensity: VisualDensity.compact,
@@ -79,6 +82,7 @@ class MiniPlayerBar extends StatelessWidget {
                       ),
                     ),
                     IconButton(
+                      tooltip: tr(context, 'close'),
                       icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
                       onPressed: player.stop,
                       visualDensity: VisualDensity.compact,

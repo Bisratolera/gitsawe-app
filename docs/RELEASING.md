@@ -5,12 +5,13 @@
 ### 1. Choose the application id
 `com.gitsawe.app` is set in `android/app/build.gradle.kts` (`applicationId` and `namespace`).
 **It can never change after the first Play upload.** If you want a different id, change it now
-in that file, in `android/app/src/main/kotlin/<package path>/MainActivity.kt`, in
-`lib/main.dart` (audio channel id) and in `.github/workflows/release.yml` (`packageName`).
+in that file, in `android/app/src/main/kotlin/<package path>/MainActivity.kt`, and in
+`lib/main.dart` (audio channel id).
 
 ### 2. Create the upload key
 ```bash
-./tools/create_keystore.sh          # needs JDK's keytool
+keytool -genkey -v -keystore android/app/upload-keystore.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
 ```
 Keep `upload-keystore.jks` and both passwords somewhere safe. Never commit them.
 
@@ -44,13 +45,10 @@ Repository → Settings → Secrets and variables → Actions:
 2. Commit, then:
    ```bash
    git tag v1.0.0
-   git push origin main --tags
+   git push origin master --tags
    ```
-3. The **Release** workflow builds, signs and tests, then publishes a GitHub Release containing
-   `gitsawe-<version>.aab`, universal + per-ABI APKs and `SHA256SUMS.txt`, and (if configured)
-   uploads the bundle to Play as a **draft** on the Internal track. Promote it in Play Console.
-
-The Play `versionCode` is the workflow run number, so it always increases.
+3. The **Flutter CI** workflow (`.github/workflows/flutter_ci.yml`) runs `flutter analyze`, `flutter test`, and builds obfuscated signed `.apk` and `.aab` artifacts, publishing a GitHub Release on `v*` tags when `ANDROID_KEYSTORE_BASE64` is configured.
+4. For over-the-air Dart patches, `.github/workflows/shorebird.yml` deploys Shorebird Android patches on `master` pushes (requires `SHOREBIRD_TOKEN`).
 
 ## Local signed build
 Create `android/key.properties` (see the output of `create_keystore.sh`), then

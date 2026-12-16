@@ -1,13 +1,27 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../models/audio.dart';
+
+class _ParsedAudioAssets {
+  final AudioLibrary library;
+  final Map<String, String> bookMap;
+  final Map<String, String> kidassieMap;
+
+  const _ParsedAudioAssets({
+    required this.library,
+    required this.bookMap,
+    required this.kidassieMap,
+  });
+}
 
 class AudioLibraryService {
   AudioLibraryService._internal();
   static final AudioLibraryService instance = AudioLibraryService._internal();
 
   AudioLibrary? _library;
+  Future<AudioLibrary>? _loading;
   Map<String, String> _bookMap = {};
   Map<String, String> _kidassieMap = {};
 
@@ -68,10 +82,18 @@ class AudioLibraryService {
   /// Parses assets/data/audio.json (the RAW scraper export — a list of
   /// {id, url, title, ...} sources) into folders + tracks, grouped by
   /// URL path. Safe to call more than once — only loads once.
-  Future<AudioLibrary> load() async {
+  Future<AudioLibrary> load() {
     final cached = _library;
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+    final inFlight = _loading;
+    if (inFlight != null) return inFlight;
 
+    final future = _doLoad().whenComplete(() => _loading = null);
+    _loading = future;
+    return future;
+  }
+
+  Future<AudioLibrary> _doLoad() async {
     final results = await Future.wait([
       rootBundle.loadString('assets/data/audio.json'),
       rootBundle.loadString('assets/data/audioCategories.json'),
@@ -79,10 +101,18 @@ class AudioLibraryService {
       rootBundle.loadString('assets/data/audioKidassie.json'),
     ]);
 
+    final parsed = await compute(_parseAudioAssets, results);
+    _bookMap = parsed.bookMap;
+    _kidassieMap = parsed.kidassieMap;
+    _library = parsed.library;
+    return parsed.library;
+  }
+
+  static _ParsedAudioAssets _parseAudioAssets(List<String> results) {
     final raw = jsonDecode(results[0]) as Map<String, dynamic>;
     final categoriesRaw = jsonDecode(results[1]) as List<dynamic>;
-    _bookMap = Map<String, String>.from(jsonDecode(results[2]));
-    _kidassieMap = Map<String, String>.from(jsonDecode(results[3]));
+    final bookMap = Map<String, String>.from(jsonDecode(results[2]));
+    final kidassieMap = Map<String, String>.from(jsonDecode(results[3]));
 
     final categories = categoriesRaw
         .map((c) => AudioCategory.fromJson(c as Map<String, dynamic>))
@@ -151,14 +181,17 @@ class AudioLibraryService {
       folderById: folders,
       categories: categoryGroups,
     );
-    _library = lib;
-    return lib;
+    return _ParsedAudioAssets(
+      library: lib,
+      bookMap: bookMap,
+      kidassieMap: kidassieMap,
+    );
   }
 
   /// Deterministic short id for a folder path, so the same folder always
   /// gets the same id across app runs (needed so bookmarks/deep-links
   /// to a folder keep working).
-  String _stableId(String folderPath) {
+  static String _stableId(String folderPath) {
     final digest = sha1.convert(utf8.encode(folderPath));
     return 'f_${digest.toString().substring(0, 10)}';
   }

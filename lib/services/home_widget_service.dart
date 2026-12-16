@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../core/app_info.dart';
 import '../models/daily_gitsawe.dart';
 import 'gitsawe_service.dart';
 
@@ -43,6 +44,7 @@ class HomeWidgetService {
   static const String keyVerseText = 'gitsawe_verse_text';
   static const String keyVerseRef = 'gitsawe_verse_ref';
   static const String keyDailyCache = 'gitsawe_daily_cache';
+  static const String keyDailyCacheVersion = 'gitsawe_daily_cache_version';
   static const String keyUpdatedAt = 'gitsawe_updated_at';
 
   static const String defaultVerseText = '”የቅዱሳን መታሰቢያ ለበረከት ነው።”';
@@ -114,20 +116,33 @@ class HomeWidgetService {
           : '';
       final verse = verseOf(reading);
 
-      final cacheJson = buildDailyCacheJson(GitsaweService.instance.allDaily);
+      final dailyEntries = GitsaweService.instance.allDaily;
+      final cacheVersion = '${AppInfo.version}+${AppInfo.buildNumber}:${dailyEntries.length}';
+      final savedVersion = await HomeWidget.getWidgetData<String>(keyDailyCacheVersion);
 
-      await Future.wait([
+      final writes = <Future<bool?>>[
         HomeWidget.saveWidgetData<String>(keyDate, ethiopianDateLabel),
         HomeWidget.saveWidgetData<String>(keyTitle, title),
         HomeWidget.saveWidgetData<String>(keySnksar, snksar),
         HomeWidget.saveWidgetData<String>(keyVerseText, verse?.text ?? defaultVerseText),
         HomeWidget.saveWidgetData<String>(keyVerseRef, verse?.ref ?? defaultVerseRef),
-        HomeWidget.saveWidgetData<String>(keyDailyCache, cacheJson),
         HomeWidget.saveWidgetData<String>(
           keyUpdatedAt,
           DateTime.now().toIso8601String(),
         ),
-      ]);
+      ];
+      if (savedVersion != cacheVersion && dailyEntries.isNotEmpty) {
+        writes.add(HomeWidget.saveWidgetData<String>(
+          keyDailyCache,
+          buildDailyCacheJson(dailyEntries),
+        ));
+        writes.add(HomeWidget.saveWidgetData<String>(
+          keyDailyCacheVersion,
+          cacheVersion,
+        ));
+      }
+
+      await Future.wait(writes);
 
       await Future.wait([
         for (final androidName in _androidWidgetNames)
